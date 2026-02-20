@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>樂齡大腦體操 - 數值數量干擾任務</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* --- 基礎設定 --- */
+        :root {
+            --primary-color: #27ae60; 
+            --primary-hover: #2ecc71;
+            --dark-color: #2c3e50;
+            --bg-color: #f0f4f8;
+        }
+
+        body { 
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; 
+            background: var(--bg-color); 
+            margin: 0; 
+            padding: 0;
+            color: #2c3e50;
+        }
+        
+        .top-banner { background: var(--primary-color); height: 5px; width: 100%; }
+
+        /* --- 控制面板 --- */
+        .controls {
+            background: white; 
+            padding: 20px; 
+            border-radius: 0 0 16px 16px; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            max-width: 900px; 
+            margin: 0 auto 20px auto; 
+        }
+        
+        .controls h2 { margin: 0 0 12px 0; color: var(--dark-color); font-size: 1.4rem; }
+
+        .designer-info {
+            background: #f8fafc; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem;
+            color: #64748b; margin-bottom: 15px; border-left: 4px solid var(--primary-color);
+            line-height: 1.6;
+        }
+        .designer-info a { color: var(--primary-color); text-decoration: none; font-weight: bold; }
+
+        .control-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        .control-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 4px; color: #475569; font-size: 0.85rem; }
+        input, select { padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
+
+        .btn-group { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
+        button { flex: 1; min-width: 130px; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; color: white; transition: all 0.2s; }
+        button:active { transform: scale(0.96); }
+        .gen-btn { background: var(--primary-color); }
+        .print-btn { background: #475569; }
+        .pdf-btn { background: #ea580c; }
+
+        /* --- 響應式 A4 容器 --- */
+        .preview-area { width: 100%; overflow-x: hidden; display: flex; flex-direction: column; align-items: center; padding-bottom: 40px; }
+        .sheet-scaler { transform-origin: top center; margin-bottom: 15px; }
+
+        /* A4 紙張：嚴格高度限制 */
+        .sheet {
+            background: white; width: 210mm; height: 297mm; padding: 8mm 12mm; 
+            box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.1); 
+            display: flex; flex-direction: column; overflow: hidden; position: relative;
+        }
+
+        /* --- 內容區域優化 --- */
+        .sheet-header { border-bottom: 2px solid #1e293b; padding-bottom: 6px; margin-bottom: 8px; }
+        .sheet-title { text-align: center; font-size: 20pt; font-weight: 900; margin-bottom: 4px; color: #0f172a; }
+        .sheet-info { display: flex; justify-content: space-between; font-size: 11pt; font-weight: bold; }
+
+        .rule-box {
+            border: 2px dashed #94a3b8; padding: 6px; margin-bottom: 8px; border-radius: 10px;
+            display: flex; justify-content: space-around; align-items: center; background: #f8fafc;
+        }
+        .rule-item { text-align: center; font-size: 12pt; font-weight: bold; line-height: 1.2; }
+        .shape-demo {
+            display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center;
+            border: 2.5px solid #0f172a; margin-bottom: 4px; font-size: 11pt;
+        }
+        .circle-demo { border-radius: 50%; }
+        .square-demo { border-radius: 6px; }
+
+        .instruction-text {
+            text-align: center; color: #c2410c; font-weight: 800; font-size: 11pt;
+            margin-bottom: 10px; background: #fff7ed; padding: 5px; border-radius: 6px; border: 1px solid #fed7aa;
+        }
+
+        /* 題目網格優化 */
+        .problem-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr);
+            gap: 10px; flex-grow: 1; margin-bottom: 5px;
+        }
+        
+        .problem-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 5px; padding: 6px 4px; border: 1px solid #f1f5f9; border-radius: 10px;
+        }
+
+        .stimulus-box {
+            width: 75px; height: 75px; border: 3px solid #0f172a;
+            display: flex; align-items: center; justify-content: center;
+            flex-wrap: wrap; align-content: center; padding: 4px;
+            box-sizing: border-box; word-break: break-all; line-height: 1;
+        }
+        
+        .size-small { font-size: 13pt; }
+        .size-medium { font-size: 16pt; }
+        .size-large { font-size: 20pt; }
+
+        .stimulus-circle { border-radius: 50%; }
+        .stimulus-square { border-radius: 8px; }
+
+        .ans-line { width: 50px; border-bottom: 2px solid #0f172a; height: 24px; text-align: center; font-size: 16pt; font-weight: bold; }
+        .ans-correct { color: #dc2626; line-height: 24px; }
+
+        .sheet-footer { 
+            display: flex; justify-content: space-between; font-size: 9pt; color: #64748b; 
+            margin-top: auto; padding-top: 5px; border-top: 1px solid #e2e8f0;
+        }
+
+        /* --- 列印 --- */
+        @media print {
+            @page { margin: 0; size: A4 portrait; }
+            body { padding: 0; background: white; }
+            .controls, .top-banner { display: none; }
+            .preview-area { padding: 0; }
+            .sheet-scaler { transform: none !important; margin: 0; height: auto !important; }
+            .sheet { box-shadow: none; margin: 0; page-break-after: always; }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 0; }
+            .controls { padding: 15px; border-radius: 0; }
+            .btn-group button { min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="top-banner"></div>
+
+<div class="controls no-print">
+    <h2>🧠 認知干擾產生器</h2>
+    <div class="designer-info">
+        目的：注意力與抑制控制訓練。<br>
+        適合：孩童、長者或認知抑制功能訓練需求者。<br>
+        <b>邏輯：圓形數個數（佔 75%），方形看數字（佔 25%）。</b><br>
+        設計者：<a href="https://www.facebook.com/profile.php?id=100063748491881" target="_blank">愛迪樂 鍾孟修 職能治療師</a>
+    </div>
+
+    <div class="control-grid">
+        <div class="control-group">
+            <label>📝 訓練卷標題</label>
+            <input type="text" id="titleInput" value="大腦專注切換挑戰">
+        </div>
+
+        <div class="control-group">
+            <label>📊 難度設定</label>
+            <select id="difficulty">
+                <option value="easy">簡單 (數字 1-4)</option>
+                <option value="medium" selected>中等 (數字 1-6)</option>
+                <option value="hard">困難 (數字 1-9)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>📄 產生頁數</label>
+            <input type="number" id="pageCount" value="1" min="1" max="10">
+        </div>
+
+        <div class="control-group">
+            <label>👀 答案顯示</label>
+            <select id="answerMode">
+                <option value="end" selected>於末頁附上解答</option>
+                <option value="none">不需要解答頁</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="btn-group">
+        <button class="gen-btn" onclick="generateSheets()">✨ 重新產生題目</button>
+        <button class="print-btn" onclick="window.print()">🖨️ 直接列印</button>
+        <button class="pdf-btn" id="pdfBtn" onclick="downloadPDF()">📱 下載 PDF</button>
+    </div>
+</div>
+
+<div class="preview-area" id="outputArea"></div>
+
+<script>
+    function getRandomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    const ruleBoxHtml = `
+        <div class="rule-box">
+            <div class="rule-item">
+                <div class="shape-demo circle-demo">3 3</div>
+                <div>圓形：數有幾個 → ( 2 )</div>
+            </div>
+            <div style="font-size: 16pt; color: #94a3b8;">➔</div>
+            <div class="rule-item">
+                <div class="shape-demo square-demo">5 5 5</div>
+                <div>方形：看是什麼數 → ( 5 )</div>
+            </div>
+        </div>
+        <div class="instruction-text">
+            💡 建議按題號順序填寫，不可跳題，才能達到干擾訓練的效果！
+        </div>
+    `;
+
+    function generateProblem(difficulty) {
+        // 圓形比例 75%，方形比例 25%
+        const isCircle = Math.random() < 0.75;
+        let value, count;
+
+        if (difficulty === 'easy') {
+            value = getRandomInt(1, 4);
+            count = getRandomInt(1, 4);
+        } else if (difficulty === 'medium') {
+            value = getRandomInt(1, 6);
+            count = getRandomInt(1, 6);
+        } else {
+            value = getRandomInt(1, 9);
+            count = getRandomInt(2, 8); 
+        }
+
+        // 強制數值不等於數量
+        if (value === count && Math.random() > 0.1) {
+            count = (count % 6) + 1;
+        }
+
+        const numbersStr = Array(count).fill(value).join(' ');
+        const answer = isCircle ? count : value;
+        
+        let fontSizeClass = 'size-large';
+        if (numbersStr.length > 10) fontSizeClass = 'size-small';
+        else if (numbersStr.length > 5) fontSizeClass = 'size-medium';
+
+        return {
+            isCircle,
+            numbers: numbersStr,
+            answer,
+            displayClass: isCircle ? 'stimulus-circle' : 'stimulus-square',
+            fontSizeClass
+        };
+    }
+
+    function updateScale() {
+        const previewArea = document.getElementById('outputArea');
+        const scalers = document.querySelectorAll('.sheet-scaler');
+        if (scalers.length === 0) return;
+
+        const containerWidth = previewArea.clientWidth - 40;
+        const sheetWidth = 210 * 3.78; 
+        
+        let scale = containerWidth / sheetWidth;
+        if (scale > 1) scale = 1;
+
+        scalers.forEach(el => {
+            el.style.transform = `scale(${scale})`;
+            el.style.height = (297 * 3.78 * scale) + "px";
+        });
+    }
+
+    window.addEventListener('resize', updateScale);
+
+    function generateSheets() {
+        const title = document.getElementById('titleInput').value;
+        const difficulty = document.getElementById('difficulty').value;
+        const pages = parseInt(document.getElementById('pageCount').value);
+        const answerMode = document.getElementById('answerMode').value;
+        const container = document.getElementById('outputArea');
+
+        container.innerHTML = '';
+        let sheetsData = [];
+
+        for (let i = 1; i <= pages; i++) {
+            let problems = [];
+            for (let k = 0; k < 20; k++) {
+                problems.push(generateProblem(difficulty));
+            }
+            sheetsData.push(problems);
+
+            const scaler = document.createElement('div');
+            scaler.className = 'sheet-scaler';
+            
+            const sheetDiv = document.createElement('div');
+            sheetDiv.className = 'sheet';
+            sheetDiv.innerHTML = `
+                <div class="sheet-header">
+                    <div class="sheet-title">${title}</div>
+                    <div class="sheet-info">
+                        <span>姓名：__________</span>
+                        <span>計分：每題 5 分 (滿分 100)</span>
+                        <span>得分：____ 分</span>
+                    </div>
+                </div>
+                ${ruleBoxHtml}
+                <div class="problem-grid">
+                    ${problems.map((p, idx) => `
+                        <div class="problem-item">
+                            <div style="font-size: 8pt; color: #94a3b8; font-weight: bold;">Q${idx+1}</div>
+                            <div class="stimulus-box ${p.displayClass} ${p.fontSizeClass}">${p.numbers}</div>
+                            <div class="ans-line"></div>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="sheet-footer">
+                    <span>題目卷 - 第 ${i} 頁</span>
+                    <span>設計者：鍾孟修 職能治療師</span>
+                </div>
+            `;
+            scaler.appendChild(sheetDiv);
+            container.appendChild(scaler);
+        }
+
+        if (answerMode === 'end') {
+            sheetsData.forEach((problems, i) => {
+                const pageNum = i + 1;
+                const scaler = document.createElement('div');
+                scaler.className = 'sheet-scaler';
+                
+                const ansSheetDiv = document.createElement('div');
+                ansSheetDiv.className = 'sheet';
+                ansSheetDiv.innerHTML = `
+                    <div class="sheet-header">
+                        <div class="sheet-title">${title} - 解答</div>
+                    </div>
+                    ${ruleBoxHtml}
+                    <div class="problem-grid">
+                        ${problems.map((p, idx) => `
+                            <div class="problem-item">
+                                <div style="font-size: 8pt; color: #94a3b8; font-weight: bold;">Q${idx+1}</div>
+                                <div class="stimulus-box ${p.displayClass} ${p.fontSizeClass}">${p.numbers}</div>
+                                <div class="ans-line ans-correct">${p.answer}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="sheet-footer">
+                        <span>解答卷 - 對應第 ${pageNum} 頁題目</span>
+                        <span>設計者：鍾孟修 職能治療師</span>
+                    </div>
+                `;
+                scaler.appendChild(ansSheetDiv);
+                container.appendChild(scaler);
+            });
+        }
+        
+        setTimeout(updateScale, 100);
+        container.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const btn = document.getElementById('pdfBtn');
+        const originalText = btn.innerText;
+        const sheets = document.querySelectorAll('.sheet');
+        
+        if (sheets.length === 0) return alert("請先產生訓練卷");
+
+        btn.disabled = true;
+        btn.innerText = "⏳ 正在轉換頁面...";
+
+        try {
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            for (let i = 0; i < sheets.length; i++) {
+                btn.innerText = `⏳ 正在處理第 ${i+1}/${sheets.length} 頁...`;
+                const canvas = await html2canvas(sheets[i], { 
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff'
+                });
+                
+                const imgData = canvas.toDataURL('image/jpeg', 0.92);
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+            }
+            pdf.save('大腦專注切換訓練卷.pdf');
+        } catch (err) {
+            alert("PDF 生成失敗，建議直接列印。");
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+
+    window.onload = generateSheets;
+</script>
+
+</body>
+</html>
