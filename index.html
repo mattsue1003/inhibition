@@ -58,43 +58,58 @@
         .print-btn { background: #475569; }
         .pdf-btn { background: #ea580c; }
 
-        /* --- 響應式 A4 容器 --- */
+        /* --- 響應式 A4 預覽區 --- */
         .preview-area { width: 100%; overflow-x: hidden; display: flex; flex-direction: column; align-items: center; padding-bottom: 40px; }
+        
+        /* 預覽縮放容器：僅在手機顯示時縮放，列印或生成 PDF 時不影響 */
         .sheet-scaler { transform-origin: top center; margin-bottom: 15px; }
 
-        /* A4 紙張：嚴格高度限制 */
+        /* A4 紙張本體 */
         .sheet {
-            background: white; width: 210mm; height: 297mm; padding: 8mm 12mm; 
-            box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.1); 
-            display: flex; flex-direction: column; overflow: hidden; position: relative;
+            background: white; 
+            width: 210mm; 
+            height: 297mm; 
+            padding: 10mm 15mm; 
+            box-sizing: border-box; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            position: relative;
+            /* 修正文字渲染穩定性 */
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
         }
 
-        /* --- 內容區域優化 --- */
+        /* --- 紙張內部佈局 --- */
         .sheet-header { border-bottom: 2px solid #1e293b; padding-bottom: 6px; margin-bottom: 8px; }
-        .sheet-title { text-align: center; font-size: 20pt; font-weight: 900; margin-bottom: 4px; color: #0f172a; }
+        .sheet-title { text-align: center; font-size: 20pt; font-weight: 900; margin-bottom: 4px; color: #0f172a; line-height: 1.2; }
         .sheet-info { display: flex; justify-content: space-between; font-size: 11pt; font-weight: bold; }
 
         .rule-box {
-            border: 2px dashed #94a3b8; padding: 6px; margin-bottom: 8px; border-radius: 10px;
+            border: 2px dashed #94a3b8; padding: 8px; margin-bottom: 10px; border-radius: 10px;
             display: flex; justify-content: space-around; align-items: center; background: #f8fafc;
         }
         .rule-item { text-align: center; font-size: 12pt; font-weight: bold; line-height: 1.2; }
+        
+        /* 強化圖例圖形的定位，防止重疊 */
         .shape-demo {
-            display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center;
+            display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center;
             border: 2.5px solid #0f172a; margin-bottom: 4px; font-size: 11pt;
+            position: relative; vertical-align: middle;
         }
         .circle-demo { border-radius: 50%; }
         .square-demo { border-radius: 6px; }
 
         .instruction-text {
             text-align: center; color: #c2410c; font-weight: 800; font-size: 11pt;
-            margin-bottom: 10px; background: #fff7ed; padding: 5px; border-radius: 6px; border: 1px solid #fed7aa;
+            margin-bottom: 12px; background: #fff7ed; padding: 6px; border-radius: 6px; border: 1px solid #fed7aa;
         }
 
-        /* 題目網格優化 */
+        /* 題目網格 */
         .problem-grid {
             display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, 1fr);
-            gap: 10px; flex-grow: 1; margin-bottom: 5px;
+            gap: 12px; flex-grow: 1; margin-bottom: 5px;
         }
         
         .problem-item {
@@ -103,13 +118,14 @@
         }
 
         .stimulus-box {
-            width: 75px; height: 75px; border: 3px solid #0f172a;
+            width: 75px; height: 75px; border: 2.5px solid #0f172a;
             display: flex; align-items: center; justify-content: center;
             flex-wrap: wrap; align-content: center; padding: 4px;
-            box-sizing: border-box; word-break: break-all; line-height: 1;
+            box-sizing: border-box; word-break: break-all; line-height: 1.1;
+            position: relative;
         }
         
-        .size-small { font-size: 13pt; }
+        .size-small { font-size: 12pt; }
         .size-medium { font-size: 16pt; }
         .size-large { font-size: 20pt; }
 
@@ -122,6 +138,16 @@
         .sheet-footer { 
             display: flex; justify-content: space-between; font-size: 9pt; color: #64748b; 
             margin-top: auto; padding-top: 5px; border-top: 1px solid #e2e8f0;
+        }
+
+        /* --- 手機下載 PDF 專用的隱藏容器 --- */
+        #hidden-capture-container {
+            position: fixed;
+            top: 0;
+            left: -5000px; /* 移出螢幕外 */
+            width: 210mm;
+            background: white;
+            z-index: -9999;
         }
 
         /* --- 列印 --- */
@@ -192,6 +218,9 @@
 
 <div class="preview-area" id="outputArea"></div>
 
+<!-- 隱藏容器，確保手機渲染時不會受 Transform 影響 -->
+<div id="hidden-capture-container"></div>
+
 <script>
     function getRandomInt(min, max) {
         return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -215,7 +244,6 @@
     `;
 
     function generateProblem(difficulty) {
-        // 圓形比例 75%，方形比例 25%
         const isCircle = Math.random() < 0.75;
         let value, count;
 
@@ -230,7 +258,6 @@
             count = getRandomInt(2, 8); 
         }
 
-        // 強制數值不等於數量
         if (value === count && Math.random() > 0.1) {
             count = (count % 6) + 1;
         }
@@ -251,20 +278,21 @@
         };
     }
 
+    // 更新手機上的預覽縮放
     function updateScale() {
         const previewArea = document.getElementById('outputArea');
         const scalers = document.querySelectorAll('.sheet-scaler');
         if (scalers.length === 0) return;
 
-        const containerWidth = previewArea.clientWidth - 40;
-        const sheetWidth = 210 * 3.78; 
+        const containerWidth = previewArea.clientWidth - 30;
+        const sheetWidthPx = 210 * 3.7795; // mm to px
         
-        let scale = containerWidth / sheetWidth;
+        let scale = containerWidth / sheetWidthPx;
         if (scale > 1) scale = 1;
 
         scalers.forEach(el => {
             el.style.transform = `scale(${scale})`;
-            el.style.height = (297 * 3.78 * scale) + "px";
+            el.style.height = (297 * 3.7795 * scale) + "px";
         });
     }
 
@@ -353,7 +381,6 @@
         }
         
         setTimeout(updateScale, 100);
-        container.scrollIntoView({ behavior: 'smooth' });
     }
 
     async function downloadPDF() {
@@ -361,30 +388,48 @@
         const btn = document.getElementById('pdfBtn');
         const originalText = btn.innerText;
         const sheets = document.querySelectorAll('.sheet');
+        const hiddenContainer = document.getElementById('hidden-capture-container');
         
         if (sheets.length === 0) return alert("請先產生訓練卷");
 
         btn.disabled = true;
-        btn.innerText = "⏳ 正在轉換頁面...";
+        btn.innerText = "⏳ 處理中...";
 
         try {
             const pdf = new jsPDF('p', 'mm', 'a4');
+            
             for (let i = 0; i < sheets.length; i++) {
-                btn.innerText = `⏳ 正在處理第 ${i+1}/${sheets.length} 頁...`;
-                const canvas = await html2canvas(sheets[i], { 
-                    scale: 2,
+                btn.innerText = `⏳ 正在生成第 ${i+1}/${sheets.length} 頁...`;
+                
+                // --- 核心修正：手機下載錯亂解方 ---
+                // 在隱藏容器中建立一個 1:1 的克隆，不受螢幕縮放影響
+                const clone = sheets[i].cloneNode(true);
+                clone.style.transform = "none";
+                clone.style.margin = "0";
+                hiddenContainer.appendChild(clone);
+
+                // 強制設定寬度為 A4 像素值，確保渲染準確
+                const canvas = await html2canvas(clone, { 
+                    scale: 2.5, // 提高解析度
                     useCORS: true,
                     logging: false,
-                    backgroundColor: '#ffffff'
+                    backgroundColor: '#ffffff',
+                    width: 210 * 3.7795,
+                    height: 297 * 3.7795,
+                    windowWidth: 210 * 3.7795
                 });
                 
-                const imgData = canvas.toDataURL('image/jpeg', 0.92);
+                // 移除克隆
+                hiddenContainer.removeChild(clone);
+
+                const imgData = canvas.toDataURL('image/jpeg', 0.9);
                 if (i > 0) pdf.addPage();
                 pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
             }
             pdf.save('大腦專注切換訓練卷.pdf');
         } catch (err) {
-            alert("PDF 生成失敗，建議直接列印。");
+            console.error(err);
+            alert("PDF 下載失敗。若使用手機，建議改點擊「列印」後選擇「另存為 PDF」。");
         } finally {
             btn.innerText = originalText;
             btn.disabled = false;
